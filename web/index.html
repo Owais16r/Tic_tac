@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="midnight">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#05030d">
+    <meta name="description" content="Real-time multiplayer Tic-Tac-Toe arena: 2-6 players, matchmaking, ranked ELO, AI coach.">
+    <title>Multiplayer Tic-Tac-Toe</title>
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<canvas id="fx-canvas" aria-hidden="true"></canvas>
+<div id="toasts" aria-live="polite" aria-atomic="false"></div>
+
+<!-- ============================ WINDOW 1: LOGIN / REGISTER ============================ -->
+<div id="window-auth" class="window-screen">
+    <div class="panel auth-box">
+        <button id="music-btn-auth" class="btn btn-secondary btn-small btn-icon music-corner" data-music-toggle title="Music on / off" aria-label="Toggle music">&#127925;</button>
+        <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
+            <path class="grid" d="M24 7v50M40 7v50M7 24h50M7 40h50"/>
+            <path class="lx" d="M11 11l10 10M21 11L11 21"/>
+            <circle class="lo" cx="32" cy="32" r="5.5"/>
+            <path class="lx" d="M43 43l10 10M53 43L43 53"/>
+            <circle class="lo" cx="48" cy="16" r="5"/>
+        </svg>
+        <h1 class="title-grad">Tic-Tac-Toe</h1>
+        <p class="tagline">Arena &middot; Ranked multiplayer</p>
+        <p id="auth-instruction" class="muted small mb10">2-6 players &middot; ELO ranks &middot; AI coach</p>
+        <input type="text" id="auth-username" placeholder="Username (3-20 letters, digits, _ . -)" class="input" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="20">
+        <input type="password" id="auth-password" placeholder="Password (6+ characters)" class="input" autocomplete="new-password">
+        <div class="row gap10">
+            <button id="register-btn" class="btn btn-secondary grow">Register</button>
+            <button id="login-btn" class="btn btn-primary grow">Login</button>
+        </div>
+        <p id="auth-status" class="status-line" role="status"></p>
+    </div>
+</div>
+
+<!-- ============================ WINDOW 2: SETUP & DASHBOARD ============================ -->
+<div id="window-setup" class="window-screen hidden">
+    <div class="panel setup-container">
+        <header class="setup-header">
+            <button id="profile-btn" class="player-chip" title="Open my profile">
+                <span id="tier-badge" class="tier-badge">&#129352;</span>
+                <span class="chip-text">
+                    <strong id="display-username">Player</strong>
+                    <span class="muted small">ELO <strong id="display-elo">1200</strong> &middot; <span id="conn-status" class="conn off">&#9679; offline</span></span>
+                </span>
+            </button>
+            <div class="row gap8 wrap">
+                <button id="admin-btn" class="btn btn-secondary btn-small hidden" title="Server monitor (admin)">&#128737; Admin</button>
+                <button id="net-btn" class="btn btn-secondary btn-small" title="Network inspector">&#128752; Net</button>
+                <button id="help-btn" class="btn btn-secondary btn-small" title="How to play">&#10067;</button>
+                <button id="settings-btn" class="btn btn-secondary btn-small" title="Settings">&#9881; Settings</button>
+                <button id="music-btn" class="btn btn-secondary btn-small" data-music-toggle title="Background music on / off">&#127925; Music: ON</button>
+                <button id="sound-toggle-btn" class="btn btn-secondary btn-small">&#128266; SFX: ON</button>
+                <button id="logout-btn" class="btn btn-secondary btn-small">Logout</button>
+            </div>
+        </header>
+
+        <div class="setup-grid">
+            <section class="panel card area-setup">
+                <h3>&#9881;&#65039; Match Settings &amp; Setup</h3>
+
+                <label for="game-mode">Game Mode</label>
+                <select id="game-mode" class="select">
+                    <option value="ai">Play vs AI (2 Players)</option>
+                    <option value="local">Local Multiplayer (Pass Device)</option>
+                    <option value="online">Online Multiplayer</option>
+                </select>
+
+                <label for="player-count">Number of Players</label>
+                <select id="player-count" class="select">
+                    <option value="2">2 Players (3x3 Board)</option>
+                    <option value="3">3 Players (5x5 Board)</option>
+                    <option value="4">4 Players (5x5 Board)</option>
+                    <option value="5">5 Players (7x7 Board)</option>
+                    <option value="6">6 Players (7x7 Board)</option>
+                </select>
+
+                <div id="win-length-container" class="hidden">
+                    <label id="win-length-label" for="win-length-select">Winning Consecutive Length</label>
+                    <select id="win-length-select" class="select"></select>
+                </div>
+
+                <div id="rules-box" class="rules-box">Rules to Win: Align 3 consecutive symbols horizontally, vertically, or diagonally on a 3x3 grid.</div>
+
+                <label for="ai-difficulty">AI Difficulty</label>
+                <select id="ai-difficulty" class="select mb15">
+                    <option value="medium">Medium</option>
+                    <option value="easy">Easy (Learning)</option>
+                    <option value="hard">Hard (Minimax)</option>
+                </select>
+
+                <button id="start-match-btn" class="btn btn-primary full">&#9654; Start Match</button>
+            </section>
+
+            <section class="panel card area-online">
+                    <h3>&#127760; Online Match Rooms</h3>
+                    <button id="quick-match-btn" class="btn btn-accent full mb8" title="Find an opponent with a similar rating">&#9889; Quick Match</button>
+                    <p id="quick-match-status" class="small muted hidden"></p>
+                    <div class="row gap8 mb8">
+                        <div class="grow">
+                            <label for="turn-timer-select">Turn timer</label>
+                            <select id="turn-timer-select" class="select">
+                                <option value="5">5 s</option><option value="10" selected>10 s</option><option value="15">15 s</option>
+                                <option value="20">20 s</option><option value="30">30 s</option><option value="60">60 s</option><option value="0">No limit</option>
+                            </select>
+                        </div>
+                        <label class="check"><input type="checkbox" id="private-room-check"> Private</label>
+                    </div>
+                    <button id="create-room-btn" class="btn btn-primary full mb8">&#10133; Create Room</button>
+                    <input type="text" id="room-code" class="input" placeholder="Enter Room Code..." maxlength="8" autocapitalize="characters" autocomplete="off">
+                    <div class="row gap8">
+                        <button id="join-btn" class="btn btn-secondary grow">Join</button>
+                        <button id="spectate-btn" class="btn btn-secondary grow outline-accent">&#128065; Spectate</button>
+                    </div>
+                    <p id="room-display" class="hidden room-display" role="status"></p>
+                    <div class="row between center-v mt8">
+                        <small class="muted">Open rooms &amp; live matches</small>
+                        <button id="refresh-rooms-btn" class="btn-link" title="Refresh">&#8635;</button>
+                    </div>
+                    <ul id="open-rooms-list" class="plain-list rooms-list"></ul>
+            </section>
+
+            <section class="panel card grow area-history">
+                <h3>&#128337; My Last 5 Match Replays</h3>
+                <ul id="match-history-list" class="plain-list history-list"></ul>
+            </section>
+        </div>
+    </div>
+</div>
+
+<!-- ============================ WINDOW 3: ACTIVE PLAYING BOARD ARENA ============================ -->
+<div id="window-game" class="window-screen hidden">
+    <div class="panel arena">
+        <header class="arena-bar">
+            <h2>Match Arena <span id="room-badge" class="room-badge hidden"></span>
+                <button id="copy-invite-btn" class="btn-link hidden" title="Copy invite link">&#128279; Invite</button></h2>
+            <div class="row gap8 wrap">
+                <button id="music-btn-game" class="btn btn-secondary btn-small btn-icon" data-music-toggle title="Music on / off" aria-label="Toggle music">&#127925;</button>
+                <button id="pause-resume-btn" class="btn btn-secondary warn btn-small">Pause Game</button>
+                <button id="draw-btn" class="btn btn-secondary btn-small hidden" title="Offer a draw">&#129309; Draw</button>
+                <button id="resign-btn" class="btn btn-secondary danger btn-small hidden" title="Give up this match">Resign</button>
+                <button id="end-match-btn" class="btn btn-secondary danger btn-small">End Game</button>
+            </div>
+        </header>
+
+        <div id="draw-offer-bar" class="draw-bar hidden" role="alert">
+            <span id="draw-offer-text">A draw was offered.</span>
+            <span class="row gap8">
+                <button id="draw-accept-btn" class="btn btn-primary btn-small">Accept</button>
+                <button id="draw-decline-btn" class="btn btn-secondary btn-small">Decline</button>
+            </span>
+        </div>
+
+        <div class="arena-grid">
+            <aside class="panel card players-panel">
+                <h3>&#128101; Match Participants</h3>
+                <div id="participants-list" class="participants"></div>
+                <div id="spectator-count" class="muted small mt8"></div>
+                <div id="timer-display" class="timer hidden">Turn Time: <span id="time-remaining">10</span>s</div>
+                <div id="emote-bar" class="emote-bar hidden" aria-label="Quick reactions"></div>
+            </aside>
+
+            <main class="board-col">
+                <div id="status-message" role="status" aria-live="polite">Match in progress...</div>
+                <div class="timer-track hidden" id="timer-track"><div id="timer-bar-fill"></div></div>
+                <div id="board" class="board" role="grid" aria-label="Game board"></div>
+            </main>
+
+            <aside class="panel card tools-panel">
+                <h3>&#129504; AI Coach &amp; Tools</h3>
+                <div class="probability-section">
+                    <small>WIN PROBABILITY</small>
+                    <div class="progress-bar-bg"><div id="ai-prob-bar" class="progress-bar-fill"></div></div>
+                    <div class="prob-labels"><span id="prob-text">50%</span></div>
+                </div>
+                <div class="col gap8 mb10">
+                    <button id="heatmap-btn" class="btn btn-secondary">&#128506; Toggle Heatmap</button>
+                    <button id="get-hint-btn" class="btn btn-primary">&#128161; Get AI Hint</button>
+                </div>
+                <div id="ai-hint-text" class="hint-box hidden"></div>
+
+                <h3>&#128172; Arena Chat</h3>
+                <div class="chat-box" id="chat-box" aria-live="polite"></div>
+                <div class="chat-input-area">
+                    <input type="text" id="chat-input" class="input" placeholder="Type message..." maxlength="300">
+                    <button id="send-chat-btn" class="btn btn-primary" aria-label="Send message">&#10148;</button>
+                </div>
+            </aside>
+        </div>
+    </div>
+</div>
+
+<!-- ============================ WINDOW 4: POST-MATCH RESULT ============================ -->
+<div id="window-leaderboard" class="window-screen hidden">
+    <div class="panel auth-box wide">
+        <h2>&#127942; Match Over</h2>
+        <p id="match-result-summary" class="result-summary"></p>
+        <p id="match-elo-summary" class="muted small"></p>
+        <div id="achievements-list" class="ach-strip"></div>
+        <h3 class="left">Leaderboard</h3>
+        <ul id="leaderboard-list" class="plain-list leaderboard"></ul>
+        <div class="row gap10 wrap">
+            <button id="review-game-btn" class="btn btn-secondary grow">&#128269; Review Game</button>
+            <button id="rematch-btn" class="btn btn-secondary grow hidden">&#128257; Rematch</button>
+            <button id="back-to-setup-btn" class="btn btn-primary grow">Return to Match Setup</button>
+        </div>
+    </div>
+</div>
+
+<!-- ============================ MODALS ============================ -->
+<div id="replay-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="replay-title">
+    <div class="panel modal wide-modal">
+        <h2 id="replay-title">&#128269; Match Replay &amp; Review</h2>
+        <div class="replay-layout">
+            <div>
+                <div id="replay-board" class="board replay" style="--grid-size: 3;"></div>
+                <p id="replay-status" class="result-summary">Step 0 / 0</p>
+                <div class="row gap8">
+                    <button id="replay-prev" class="btn btn-secondary grow">&#9664; Prev</button>
+                    <button id="replay-next" class="btn btn-primary grow">Next &#9654;</button>
+                </div>
+            </div>
+            <div class="replay-side">
+                <div id="replay-note" class="replay-note muted">Press Next to step through the game.</div>
+                <div id="replay-review-summary" class="review-summary"></div>
+                <div id="replay-moves" class="review-chips" role="list"></div>
+                <button id="replay-commentary-btn" class="btn btn-secondary btn-small hidden">&#10024; AI commentary</button>
+                <div id="replay-comment" class="hint-box hidden"></div>
+            </div>
+        </div>
+        <div class="row gap10 mt8"><button id="replay-close" class="btn btn-secondary danger grow">Close</button></div>
+    </div>
+</div>
+
+<div id="profile-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Player profile">
+    <div class="panel modal wide-modal">
+        <div id="profile-content"></div>
+        <div class="row gap10 mt8"><button id="profile-close" class="btn btn-secondary grow">Close</button></div>
+    </div>
+</div>
+
+<div id="settings-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Settings">
+    <div class="panel modal">
+        <h2>&#9881; Settings</h2>
+        <label for="set-theme">Theme</label>
+        <select id="set-theme" class="select">
+            <option value="midnight">Cyber Arena (default)</option>
+            <option value="neon">Synthwave</option>
+            <option value="toxic">Toxic Green</option>
+            <option value="paper">Daylight (light)</option>
+        </select>
+        <label for="set-pieces">Pieces</label>
+        <select id="set-pieces" class="select">
+            <option value="classic">Classic (X, O, shapes)</option>
+            <option value="emoji">Emoji</option>
+        </select>
+        <label class="check"><input type="checkbox" id="set-music"> Background music</label>
+        <label for="set-music-volume">Music volume <span id="set-music-volume-val" class="muted"></span></label>
+        <input type="range" id="set-music-volume" min="0" max="100" step="5">
+        <label for="set-volume">Effects volume <span id="set-volume-val" class="muted"></span></label>
+        <input type="range" id="set-volume" min="0" max="100" step="5">
+        <label class="check"><input type="checkbox" id="set-haptics"> Vibration feedback (phones)</label>
+        <label class="check"><input type="checkbox" id="set-anim"> Animations &amp; confetti</label>
+        <label class="check"><input type="checkbox" id="set-inspector"> Show network inspector in games</label>
+        <div class="row gap10 mt8"><button id="settings-close" class="btn btn-primary grow">Done</button></div>
+    </div>
+</div>
+
+<div id="help-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="How to play">
+    <div class="panel modal">
+        <h2>&#10067; How to play</h2>
+        <ul class="help-list">
+            <li><strong>Goal:</strong> line up the required number of your symbols (3 on 3x3, 4-6 on larger boards) in a row, column or diagonal.</li>
+            <li><strong>2-6 players:</strong> 2 &rarr; 3x3, 3-4 &rarr; 5x5, 5-6 &rarr; 7x7.</li>
+            <li><strong>Quick Match</strong> pairs you with a similar-rated player. <strong>Create Room</strong> gives a code to share; use the invite link to bring friends.</li>
+            <li><strong>Ranked ELO:</strong> online results and AI wins move your rating and tier (Bronze &rarr; Master). Unlock 13 achievements.</li>
+            <li><strong>AI Coach:</strong> Get AI Hint uses Gemini (with a local engine safety-check). After a match, <em>Review Game</em> rates every move.</li>
+            <li><strong>Keyboard:</strong> Tab to the board, arrow keys to move, Enter / Space to play. <strong>H</strong> = hint, <strong>P</strong> = pause (when not typing).</li>
+            <li><strong>Draws &amp; resigning</strong> are available in online matches. Disconnected? You have 30 s to come back.</li>
+        </ul>
+        <div class="row gap10 mt8"><button id="help-close" class="btn btn-primary grow">Got it</button></div>
+    </div>
+</div>
+
+<div id="admin-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Server monitor">
+    <div class="panel modal wide-modal">
+        <h2>&#128737; Server Monitor</h2>
+        <div id="admin-content" class="muted">Loading&hellip;</div>
+        <div class="row gap10 mt8"><button id="admin-close" class="btn btn-secondary grow">Close</button></div>
+    </div>
+</div>
+
+<aside id="net-panel" class="net-panel hidden" aria-label="Network inspector">
+    <div class="net-head">
+        <strong>&#128752; Network inspector</strong>
+        <span class="row gap8 center-v">
+            <label class="check small"><input type="checkbox" id="net-filter-ping" checked> hide ping/pong</label>
+            <button id="net-clear" class="btn-link">clear</button>
+            <button id="net-close" class="btn-link" aria-label="Close">&#10005;</button>
+        </span>
+    </div>
+    <div class="net-stats small muted">
+        <span id="net-state">ws: closed</span> &middot; RTT <strong id="net-rtt">-</strong> &middot; <span id="net-bytes">&uarr;0 B &darr;0 B</span>
+    </div>
+    <div id="net-log" class="net-log" role="log"></div>
+</aside>
+
+<script src="/static/features.js"></script>
+<script src="/static/music.js"></script>
+<script src="/static/script.js"></script>
+</body>
+</html>

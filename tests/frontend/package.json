@@ -1,0 +1,11 @@
+{
+  "name": "tictactoe-ui-tests",
+  "private": true,
+  "scripts": {
+    "test": "node ui-e2e.test.js && node browser-e2e.test.js",
+    "test:jsdom": "node ui-e2e.test.js",
+    "test:browser": "node browser-e2e.test.js"
+  },
+  "devDependencies": { "jsdom": "^24.0.0", "puppeteer-core": "^26.0.0" },
+  "optionalDependencies": { "@sparticuz/chromium": "^126.0.0" }
+}

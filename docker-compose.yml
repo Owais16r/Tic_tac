@@ -1,33 +1,11 @@
-version: '3.8'
-
 services:
-  web:
+  tictactoe:
     build: .
     ports:
       - "5000:5000"
-    environment:
-      - DATABASE_URL=postgresql://postgres:password@db:5432/game_db
-      - REDIS_URL=redis://redis:6379/0
-      - SECRET_KEY=production_secret_key
-    depends_on:
-      - db
-      - redis
-
-  db:
-    image: postgres:15-alpine
-    environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password
-      POSTGRES_DB: game_db
-    ports:
-      - "5432:5432"
+    env_file:
+      - .env
     volumes:
-      - pgdata:/var/lib/postgresql/data
-
-  redis:
-    image: redis:alpine
-    ports:
-      - "6379:6379"
-
+      - tictactoe-data:/app/data
 volumes:
-  pgdata:
+  tictactoe-data:

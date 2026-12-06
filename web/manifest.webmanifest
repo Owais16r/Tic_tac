@@ -1,0 +1,11 @@
+{
+  "name": "Multiplayer Tic-Tac-Toe",
+  "short_name": "TTT Arena",
+  "description": "Real-time multiplayer Tic-Tac-Toe with matchmaking, ranked ELO and an AI coach",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [{ "src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
